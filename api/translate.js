@@ -1,6 +1,6 @@
-import { ApiError, MAX_TTS, buildRequest, createLimiter, parseResult, ttsLanguage } from '../lib/core.js';
+import { ApiError, MAX_TTS, buildRequest, createLimiter, parseAudio, parseResult, ttsLanguage } from '../lib/core.js';
 
-export const config = { maxDuration: 30 };
+export const config = { maxDuration: 60 };
 
 const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 // The Android app may load its files from the device, which makes these its origins.
@@ -30,8 +30,42 @@ async function speak(req, res) {
   return res.status(200).send(Buffer.from(await audio.arrayBuffer()));
 }
 
+async function transcribe(body) {
+  const audio = parseAudio(body);
+  const apiKey = process.env.ATLANTICA_API_KEY;
+  if (!apiKey) throw new ApiError(503, 'voice_not_configured', 'فهم الصوت الأمازيغي مازال ما تفعلش فالخادم');
+  const form = new FormData();
+  form.append('file', new Blob([audio.bytes], { type: audio.type }), audio.name);
+  form.append('model', 'atlantica-asr-1.0');
+  form.append('language', body.sourceLang);
+  form.append('script', 'latin');
+  let response, data;
+  try {
+    response = await fetch('https://api.atlantica.ma/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: form,
+      signal: AbortSignal.timeout(25_000),
+    });
+    data = await response.json();
+  } catch (error) {
+    console.error('atlantica', error.name);
+  }
+  if (!response?.ok || typeof data?.text !== 'string') {
+    if (response) console.error('atlantica', response.status);
+    throw new ApiError(503, 'provider_unavailable', 'خدمة الصوت مشغولة، أعد المحاولة');
+  }
+  const text = data.text.trim();
+  if (!text) throw new ApiError(422, 'no_speech', 'ماسمعنا والو، عاود هضر');
+  return text;
+}
+
 async function translate(req, res) {
-  const request = buildRequest(req.body);
+  const spoken = Boolean(req.body?.audio);
+  // Check the target language before paying for a transcription.
+  if (spoken) buildRequest({ ...req.body, image: undefined, text: '-' });
+  const heard = spoken ? await transcribe(req.body) : null;
+  const request = spoken ? buildRequest({ ...req.body, image: undefined, text: heard }, true) : buildRequest(req.body);
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new ApiError(500, 'not_configured', 'الخادم غير مهيأ (GEMINI_API_KEY)');
 
@@ -50,8 +84,8 @@ async function translate(req, res) {
       continue;
     }
     if (response.ok) {
-      const result = parseResult(data, Boolean(req.body.image));
-      if (result) return res.status(200).json(result);
+      const result = parseResult(data, !spoken && Boolean(req.body.image));
+      if (result) return res.status(200).json(spoken ? { ...result, sourceText: heard } : result);
       console.error('gemini', model, 'empty', data.candidates?.[0]?.finishReason);
     } else {
       // Status only: provider messages can carry request details.

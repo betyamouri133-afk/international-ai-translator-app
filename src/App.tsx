@@ -7,6 +7,7 @@ import {
   Check,
   Trash2,
   Camera,
+  MessagesSquare,
   X,
   ArrowLeftRight,
   Menu,
@@ -16,6 +17,8 @@ import {
   Globe
 } from 'lucide-react';
 import { CameraModal } from './CameraModal';
+import { Conversation } from './Conversation';
+import { micError, playBlob } from './lib/audio';
 import { PUBLIC_HOST, fetchSpeech, requestTranslation, splitForSpeech } from './lib/api';
 import { LANGUAGES, getLang } from './languages';
 
@@ -39,6 +42,7 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [talkOpen, setTalkOpen] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
 
   const [script, setScript] = useState<'tfng' | 'latn'>('tfng');
@@ -125,23 +129,6 @@ export function App() {
     [],
   );
 
-  const playBlob = (blob: Blob, signal: AbortSignal) =>
-    new Promise<void>((resolve, reject) => {
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      const finish = (done: () => void) => {
-        URL.revokeObjectURL(url);
-        done();
-      };
-      audio.onended = () => finish(resolve);
-      audio.onerror = () => finish(() => reject(new Error('audio')));
-      signal.addEventListener('abort', () => {
-        audio.pause();
-        finish(() => reject(new Error('stopped')));
-      });
-      audio.play().catch((e) => finish(() => reject(e)));
-    });
-
   const speakText = async (text: string, langCode: string) => {
     const clean = text.trim();
     speechRef.current?.abort();
@@ -219,14 +206,7 @@ export function App() {
     recognition.onerror = (event: any) => {
       setIsListening(false);
       if (event.error === 'aborted') return;
-      const messages: Record<string, string> = {
-        'not-allowed': 'الميكروفون ممنوع. عطي الإذن من المتصفح.',
-        'no-speech': 'ماسمعنا والو، عاود هضر',
-        'audio-capture': 'مالقيناش ميكروفون',
-        network: 'التعرف على الصوت محتاج الإنترنت',
-        'language-not-supported': `المتصفح ماكيعرفش ${lang.name} بالصوت`,
-      };
-      setStatusMsg(messages[event.error] || 'خطأ في التقاط الصوت');
+      setStatusMsg(micError(event.error, lang.name));
     };
 
     recognition.onend = () => {
@@ -355,6 +335,19 @@ export function App() {
         </header>
 
         <main className="flex-1 min-w-0 w-full max-w-2xl mx-auto p-4 space-y-4">
+          <button
+            type="button"
+            onClick={() => {
+              speechRef.current?.abort();
+              recognitionRef.current?.abort();
+              setTalkOpen(true);
+            }}
+            className="w-full flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 hover:bg-emerald-500 py-3 font-semibold"
+          >
+            <MessagesSquare className="w-5 h-5" />
+            محادثة بالصوت: أمازيغية مع لغة أخرى
+          </button>
+
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-slate-900 p-2 rounded-2xl border border-slate-800">
             <select
               value={sourceLang}
@@ -515,6 +508,7 @@ export function App() {
         </main>
       </div>
 
+      {talkOpen && <Conversation onClose={() => setTalkOpen(false)} />}
       {cameraOpen && <CameraModal onClose={() => setCameraOpen(false)} onTranslate={translateImage} />}
     </div>
   );

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRequest, createLimiter, languageName, parseResult, ttsLanguage } from '../lib/core.js';
+import { buildRequest, createLimiter, languageName, parseAudio, parseResult, ttsLanguage } from '../lib/core.js';
 import handler from '../api/translate.js';
 import { readTranslation, splitForSpeech } from '../src/lib/api.ts';
 
@@ -103,4 +103,51 @@ test('handler: falls back to the second model, and hides provider errors', async
   assert.equal(bad.status, 503);
   assert.doesNotMatch(JSON.stringify(bad.body), /secret/);
   assert.equal((await call({ method: 'PUT' })).status, 405);
+});
+
+const speech = (extra) => ({ audio: 'data:audio/webm;codecs=opus;base64,AAAA', sourceLang: 'shi', targetLang: 'fr', ...extra });
+
+test('recorded speech: amazigh only, known formats, limited size', () => {
+  assert.equal(parseAudio(speech()).type, 'audio/webm');
+  assert.equal(parseAudio(speech({ audio: 'data:audio/mp4;base64,AAAA' })).name, 'speech.m4a');
+  assert.throws(() => parseAudio(speech({ sourceLang: 'fr' })), code('bad_language'));
+  assert.throws(() => parseAudio(speech({ audio: 'data:text/html;base64,AAAA' })), code('bad_audio'));
+  assert.throws(() => parseAudio(speech({ audio: 'data:audio/webm;base64,' + 'A'.repeat(3_000_001) })), code('audio_too_large'));
+});
+
+test('amazigh for the arabic voice is written in arabic letters', () => {
+  assert.match(prompt({ text: 'a', targetLang: 'shi', script: 'arab' }), /Arabic letters/);
+});
+
+test('handler: amazigh speech is transcribed, then translated', async (t) => {
+  process.env.GEMINI_API_KEY = 'gemini-value';
+  delete process.env.ATLANTICA_API_KEY;
+  t.mock.method(console, 'error', () => {});
+  const calls = [];
+  let answers = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => { calls.push({ url, init }); return answers.shift(); });
+
+  const off = await call({ method: 'POST', body: speech() });
+  assert.deepEqual([off.status, off.body.code, calls.length], [503, 'voice_not_configured', 0]);
+
+  process.env.ATLANTICA_API_KEY = 'voice-value';
+  t.after(() => { delete process.env.ATLANTICA_API_KEY; });
+  const wrong = await call({ method: 'POST', body: speech({ targetLang: 'xx' }) });
+  assert.deepEqual([wrong.status, calls.length], [400, 0]);
+
+  answers = [Response.json({ text: ' azul fellawen ' }), Response.json(reply('Bonjour à vous'))];
+  const ok = await call({ method: 'POST', body: speech() });
+  assert.deepEqual([ok.status, ok.body], [200, { translation: 'Bonjour à vous', sourceText: 'azul fellawen' }]);
+  assert.equal(calls[0].init.body.get('language'), 'shi');
+  assert.equal(calls[0].init.body.get('file').size, 3);
+  const sent = JSON.parse(calls[1].init.body);
+  assert.equal(sent.contents[0].parts[0].text, 'azul fellawen');
+  assert.match(sent.systemInstruction.parts[0].text, /recognition errors/);
+
+  answers = [Response.json({ text: '' })];
+  assert.equal((await call({ method: 'POST', body: speech() })).body.code, 'no_speech');
+  answers = [new Response('secret detail', { status: 500 })];
+  const down = await call({ method: 'POST', body: speech() });
+  assert.equal(down.status, 503);
+  assert.doesNotMatch(JSON.stringify(down.body), /secret/);
 });
