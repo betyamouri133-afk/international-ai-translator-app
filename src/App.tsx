@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Volume2,
   Mic,
@@ -15,49 +15,9 @@ import {
   Settings,
   Globe
 } from 'lucide-react';
-
-const LANGUAGES = [
-  { code: 'ar-MA', name: 'الدارجة المغربية', flag: '🇲🇦', speech: 'ar-MA', mm: 'ar-MA', tts: 'ar' },
-  { code: 'ar', name: 'العربية الفصحى', flag: '🇸🇦', speech: 'ar-SA', mm: 'ar-SA', tts: 'ar' },
-  { code: 'tr', name: 'التركية', flag: '🇹🇷', speech: 'tr-TR', mm: 'tr-TR', tts: 'tr' },
-  { code: 'fr', name: 'الفرنسية', flag: '🇫🇷', speech: 'fr-FR', mm: 'fr-FR', tts: 'fr' },
-  { code: 'en', name: 'الإنجليزية', flag: '🇬🇧', speech: 'en-US', mm: 'en-GB', tts: 'en' },
-  { code: 'es', name: 'الإسبانية', flag: '🇪🇸', speech: 'es-ES', mm: 'es-ES', tts: 'es' },
-  { code: 'de', name: 'الألمانية', flag: '🇩🇪', speech: 'de-DE', mm: 'de-DE', tts: 'de' },
-  { code: 'it', name: 'الإيطالية', flag: '🇮🇹', speech: 'it-IT', mm: 'it-IT', tts: 'it' },
-  { code: 'pt', name: 'البرتغالية', flag: '🇵🇹', speech: 'pt-PT', mm: 'pt-PT', tts: 'pt' },
-  { code: 'ru', name: 'الروسية', flag: '🇷🇺', speech: 'ru-RU', mm: 'ru-RU', tts: 'ru' },
-  { code: 'zh-CN', name: 'الصينية المبسطة', flag: '🇨🇳', speech: 'zh-CN', mm: 'zh-CN', tts: 'zh-CN' },
-  { code: 'ja', name: 'اليابانية', flag: '🇯🇵', speech: 'ja-JP', mm: 'ja-JP', tts: 'ja' },
-  { code: 'ko', name: 'الكورية', flag: '🇰🇷', speech: 'ko-KR', mm: 'ko-KR', tts: 'ko' },
-  { code: 'nl', name: 'الهولندية', flag: '🇳🇱', speech: 'nl-NL', mm: 'nl-NL', tts: 'nl' },
-  { code: 'sv', name: 'السويدية', flag: '🇸🇪', speech: 'sv-SE', mm: 'sv-SE', tts: 'sv' },
-  { code: 'nb', name: 'النرويجية', flag: '🇳🇴', speech: 'nb-NO', mm: 'nb-NO', tts: 'no' },
-  { code: 'da', name: 'الدنماركية', flag: '🇩🇰', speech: 'da-DK', mm: 'da-DK', tts: 'da' },
-  { code: 'fi', name: 'الفنلندية', flag: '🇫🇮', speech: 'fi-FI', mm: 'fi-FI', tts: 'fi' },
-  { code: 'pl', name: 'البولندية', flag: '🇵🇱', speech: 'pl-PL', mm: 'pl-PL', tts: 'pl' },
-  { code: 'el', name: 'اليونانية', flag: '🇬🇷', speech: 'el-GR', mm: 'el-GR', tts: 'el' },
-  { code: 'ro', name: 'الرومانية', flag: '🇷🇴', speech: 'ro-RO', mm: 'ro-RO', tts: 'ro' },
-  { code: 'hu', name: 'المجرية', flag: '🇭🇺', speech: 'hu-HU', mm: 'hu-HU', tts: 'hu' },
-  { code: 'cs', name: 'التشيكية', flag: '🇨🇿', speech: 'cs-CZ', mm: 'cs-CZ', tts: 'cs' },
-  { code: 'uk', name: 'الأوكرانية', flag: '🇺🇦', speech: 'uk-UA', mm: 'uk-UA', tts: 'uk' },
-  { code: 'hi', name: 'الهندية', flag: '🇮🇳', speech: 'hi-IN', mm: 'hi-IN', tts: 'hi' },
-  { code: 'ur', name: 'الأردية', flag: '🇵🇰', speech: 'ur-PK', mm: 'ur-PK', tts: 'ur' },
-  { code: 'id', name: 'الإندونيسية', flag: '🇮🇩', speech: 'id-ID', mm: 'id-ID', tts: 'id' },
-  { code: 'ms', name: 'الملايوية', flag: '🇲🇾', speech: 'ms-MY', mm: 'ms-MY', tts: 'ms' },
-  { code: 'th', name: 'التايلاندية', flag: '🇹🇭', speech: 'th-TH', mm: 'th-TH', tts: 'th' },
-  { code: 'vi', name: 'الفيتنامية', flag: '🇻🇳', speech: 'vi-VN', mm: 'vi-VN', tts: 'vi' },
-  { code: 'ar-EG', name: 'المصرية', flag: '🇪🇬', speech: 'ar-EG', mm: 'ar-EG', tts: 'ar' },
-  { code: 'ar-AE', name: 'الخليجية', flag: '🇦🇪', speech: 'ar-AE', mm: 'ar-AE', tts: 'ar' },
-  { code: 'ar-LB', name: 'اللبنانية', flag: '🇱🇧', speech: 'ar-LB', mm: 'ar-LB', tts: 'ar' },
-  { code: 'ar-JO', name: 'الأردنية', flag: '🇯🇴', speech: 'ar-JO', mm: 'ar-JO', tts: 'ar' },
-  { code: 'he', name: 'العبرية', flag: '🇮🇱', speech: 'he-IL', mm: 'he-IL', tts: 'iw' },
-  { code: 'fa', name: 'الفارسية', flag: '🇮🇷', speech: 'fa-IR', mm: 'fa-IR', tts: 'fa' },
-  { code: 'sw', name: 'السواحيلية', flag: '🇹🇿', speech: 'sw-KE', mm: 'sw-KE', tts: 'sw' },
-  { code: 'am', name: 'الأمهرية', flag: '🇪🇹', speech: 'am-ET', mm: 'am-ET', tts: 'am' },
-];
-
-const API_BASE = 'https://app-ash.vercel.app';
+import { CameraModal } from './CameraModal';
+import { PUBLIC_HOST, fetchSpeech, requestTranslation, splitForSpeech } from './lib/api';
+import { LANGUAGES, getLang } from './languages';
 
 interface HistoryItem {
   id: string;
@@ -81,111 +41,144 @@ export function App() {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
 
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const [script, setScript] = useState<'tfng' | 'latn'>('tfng');
+
+  const requestRef = useRef<AbortController | null>(null);
+  const speechRef = useRef<AbortController | null>(null);
+  // What the shown translation belongs to, so it is not requested a second time.
+  const shownRef = useRef('');
   const recognitionRef = useRef<any>(null);
 
-  const getLangObj = (code: string) =>
-    LANGUAGES.find((l) => l.code === code) || LANGUAGES[0];
+  const keyOf = (text: string, from: string, to: string) => [from, to, script, text.trim()].join('|');
 
-  const translateText = async (text: string, fromCode = sourceLang, toCode = targetLang) => {
+  const showResult = (sourceText: string, result: string, from: string, to: string) => {
+    shownRef.current = keyOf(sourceText, from, to);
+    setTranslatedText(result);
+    setHistory((prev) => [
+      { id: crypto.randomUUID(), sourceText, translatedText: result, sourceLang: from, targetLang: to, timestamp: Date.now() },
+      ...prev.filter((h) => h.sourceText !== sourceText || h.sourceLang !== from || h.targetLang !== to).slice(0, 29),
+    ]);
+  };
+
+  const cancelTranslation = () => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setIsLoading(false);
+  };
+
+  const translateText = async (text: string) => {
     const clean = text.trim();
+    cancelTranslation();
+    shownRef.current = '';
+    setStatusMsg('');
     if (!clean) {
       setTranslatedText('');
       return;
     }
-
+    const controller = new AbortController();
+    requestRef.current = controller;
     setIsLoading(true);
-    setStatusMsg('');
-    const fromObj = getLangObj(fromCode);
-    const toObj = getLangObj(toCode);
-
     try {
-      const res = await fetch(`${API_BASE}/api/translate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: clean,
-          sourceLang: fromObj.mm,
-          targetLang: toObj.mm,
-          sourceName: fromObj.name,
-          targetName: toObj.name,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const result = data.translatedText || data.result || data.text || clean;
-        setTranslatedText(result);
-
-        setHistory((prev) => [
-          {
-            id: `${Date.now()}`,
-            sourceText: clean,
-            translatedText: result,
-            sourceLang: fromCode,
-            targetLang: toCode,
-            timestamp: Date.now(),
-          },
-          ...prev.slice(0, 29),
-        ]);
-      } else {
-        setStatusMsg('تعذرت الترجمة من الخادم');
-      }
-    } catch {
-      setStatusMsg('تحقق من الاتصال بالإنترنت');
+      const { translation } = await requestTranslation(
+        { text: clean, sourceLang, targetLang, script },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      showResult(clean, translation, sourceLang, targetLang);
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      setTranslatedText('');
+      setStatusMsg((e as Error).message);
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted) setIsLoading(false);
     }
   };
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (inputText.trim()) {
-        translateText(inputText);
-      } else {
-        setTranslatedText('');
-      }
-    }, 450);
+  const translateImage = async (image: string, signal: AbortSignal) => {
+    cancelTranslation();
+    const { translation, sourceText } = await requestTranslation(
+      { image, sourceLang: 'auto', targetLang, script },
+      signal,
+    );
+    if (signal.aborted) return;
+    const original = sourceText || '';
+    setInputText(original);
+    showResult(original, translation, sourceLang, targetLang);
+    setStatusMsg('');
+    setCameraOpen(false);
+  };
 
+  useEffect(() => {
+    // Whatever is on its way answers an older text or language.
+    cancelTranslation();
+    if (keyOf(inputText, sourceLang, targetLang) === shownRef.current) return;
+    const timer = setTimeout(() => translateText(inputText), 450);
     return () => clearTimeout(timer);
-  }, [inputText, sourceLang, targetLang]);
+  }, [inputText, sourceLang, targetLang, script]);
+
+  useEffect(
+    () => () => {
+      requestRef.current?.abort();
+      speechRef.current?.abort();
+      recognitionRef.current?.abort();
+    },
+    [],
+  );
+
+  const playBlob = (blob: Blob, signal: AbortSignal) =>
+    new Promise<void>((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      const finish = (done: () => void) => {
+        URL.revokeObjectURL(url);
+        done();
+      };
+      audio.onended = () => finish(resolve);
+      audio.onerror = () => finish(() => reject(new Error('audio')));
+      signal.addEventListener('abort', () => {
+        audio.pause();
+        finish(() => reject(new Error('stopped')));
+      });
+      audio.play().catch((e) => finish(() => reject(e)));
+    });
 
   const speakText = async (text: string, langCode: string) => {
     const clean = text.trim();
+    speechRef.current?.abort();
+    window.speechSynthesis?.cancel();
     if (!clean) return;
 
-    const langObj = getLangObj(langCode);
-
+    const lang = getLang(langCode);
+    if (!lang.tts) {
+      setStatusMsg(`النطق غير متوفر لـ ${lang.name}`);
+      return;
+    }
+    const controller = new AbortController();
+    speechRef.current = controller;
+    setStatusMsg('');
+    let rest = splitForSpeech(clean);
     try {
-      const res = await fetch(`${API_BASE}/api/tts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: clean,
-          lang: langObj.tts,
-          speechCode: langObj.speech,
-        }),
-      });
-
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audio.onended = () => URL.revokeObjectURL(url);
-        await audio.play();
-        return;
+      while (rest.length) {
+        await playBlob(await fetchSpeech(rest[0], lang.tts, controller.signal), controller.signal);
+        rest = rest.slice(1);
       }
+      return;
     } catch {
-      // Fallback to speechSynthesis
+      if (controller.signal.aborted) return;
     }
 
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(clean);
-      utterance.lang = langObj.speech;
-      window.speechSynthesis.speak(utterance);
+    // Device voice, only when it really has one for this language.
+    const voice = window.speechSynthesis
+      ?.getVoices()
+      .find((v) => v.lang.toLowerCase().split(/[-_]/)[0] === lang.speech?.toLowerCase().split('-')[0]);
+    if (!voice) {
+      setStatusMsg('تعذر تشغيل الصوت لهذه اللغة');
+      return;
     }
+    const utterance = new SpeechSynthesisUtterance(rest.join(' '));
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    window.speechSynthesis.speak(utterance);
   };
 
   const toggleMic = () => {
@@ -203,9 +196,15 @@ export function App() {
       return;
     }
 
+    const lang = getLang(sourceLang);
+    if (!lang.speech) {
+      setStatusMsg(`التعرف على الصوت غير متوفر لـ ${lang.name}`);
+      return;
+    }
+
+    setStatusMsg('');
     const recognition = new SpeechRecognition();
-    const langObj = getLangObj(sourceLang);
-    recognition.lang = langObj.speech;
+    recognition.lang = lang.speech;
     recognition.interimResults = true;
     recognition.continuous = false;
 
@@ -217,9 +216,17 @@ export function App() {
       setInputText(transcript);
     };
 
-    recognition.onerror = () => {
+    recognition.onerror = (event: any) => {
       setIsListening(false);
-      setStatusMsg('خطأ في التقاط الصوت');
+      if (event.error === 'aborted') return;
+      const messages: Record<string, string> = {
+        'not-allowed': 'الميكروفون ممنوع. عطي الإذن من المتصفح.',
+        'no-speech': 'ماسمعنا والو، عاود هضر',
+        'audio-capture': 'مالقيناش ميكروفون',
+        network: 'التعرف على الصوت محتاج الإنترنت',
+        'language-not-supported': `المتصفح ماكيعرفش ${lang.name} بالصوت`,
+      };
+      setStatusMsg(messages[event.error] || 'خطأ في التقاط الصوت');
     };
 
     recognition.onend = () => {
@@ -240,36 +247,18 @@ export function App() {
 
   const copyResult = async () => {
     if (!translatedText) return;
-    await navigator.clipboard.writeText(translatedText);
+    try {
+      await navigator.clipboard.writeText(translatedText);
+    } catch {
+      setStatusMsg('تعذر النسخ');
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
 
-  const openCamera = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-      });
-      streamRef.current = stream;
-      setCameraOpen(true);
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-      }, 100);
-    } catch {
-      setStatusMsg('تعذر تشغيل الكاميرا');
-    }
-  };
-
-  const closeCamera = () => {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    setCameraOpen(false);
-  };
-
-  const srcObj = getLangObj(sourceLang);
-  const tgtObj = getLangObj(targetLang);
+  const srcObj = getLang(sourceLang);
+  const tgtObj = getLang(targetLang);
 
   return (
     <div className="min-h-screen bg-slate-950 text-white flex relative">
@@ -306,6 +295,8 @@ export function App() {
                     key={item.id}
                     type="button"
                     onClick={() => {
+                      cancelTranslation();
+                      shownRef.current = keyOf(item.sourceText, item.sourceLang, item.targetLang);
                       setSourceLang(item.sourceLang);
                       setTargetLang(item.targetLang);
                       setInputText(item.sourceText);
@@ -331,12 +322,12 @@ export function App() {
               <Settings className="w-4 h-4 text-emerald-400" />
               {LANGUAGES.length} لغة ولهجة
             </span>
-            <span>app-ash.vercel.app</span>
+            <span className="truncate">{PUBLIC_HOST}</span>
           </div>
         </aside>
       )}
 
-      <div className="flex-1 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col">
         <header className="h-14 px-4 border-b border-slate-800/80 flex items-center justify-between bg-slate-950/90 backdrop-blur">
           <div className="flex items-center gap-3">
             <button
@@ -355,7 +346,7 @@ export function App() {
 
           <button
             type="button"
-            onClick={openCamera}
+            onClick={() => setCameraOpen(true)}
             className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-emerald-400"
             aria-label="الكاميرا"
           >
@@ -363,16 +354,16 @@ export function App() {
           </button>
         </header>
 
-        <main className="flex-1 w-full max-w-2xl mx-auto p-4 space-y-4">
+        <main className="flex-1 min-w-0 w-full max-w-2xl mx-auto p-4 space-y-4">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-slate-900 p-2 rounded-2xl border border-slate-800">
             <select
               value={sourceLang}
               onChange={(e) => setSourceLang(e.target.value)}
-              className="bg-slate-800 text-white text-sm rounded-xl px-3 py-2.5 focus:outline-none"
+              className="w-full min-w-0 bg-slate-800 text-white text-sm rounded-xl px-3 py-2.5 focus:outline-none"
             >
               {LANGUAGES.map((lang) => (
                 <option key={lang.code} value={lang.code}>
-                  {lang.flag} {lang.name}
+                  {lang.flag} {lang.name}{lang.experimental ? ' (تجريبي)' : ''}
                 </option>
               ))}
             </select>
@@ -389,11 +380,11 @@ export function App() {
             <select
               value={targetLang}
               onChange={(e) => setTargetLang(e.target.value)}
-              className="bg-slate-800 text-white text-sm rounded-xl px-3 py-2.5 focus:outline-none"
+              className="w-full min-w-0 bg-slate-800 text-white text-sm rounded-xl px-3 py-2.5 focus:outline-none"
             >
               {LANGUAGES.map((lang) => (
                 <option key={lang.code} value={lang.code}>
-                  {lang.flag} {lang.name}
+                  {lang.flag} {lang.name}{lang.experimental ? ' (تجريبي)' : ''}
                 </option>
               ))}
             </select>
@@ -408,6 +399,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => {
+                    shownRef.current = '';
                     setInputText('');
                     setTranslatedText('');
                   }}
@@ -424,6 +416,8 @@ export function App() {
               onChange={(e) => setInputText(e.target.value)}
               placeholder="اكتب أو تحدث للترجمة الفورية..."
               rows={4}
+              maxLength={3000}
+              dir={inputText ? 'auto' : 'rtl'}
               className="w-full bg-transparent text-base text-white placeholder-slate-500 resize-none focus:outline-none"
             />
 
@@ -465,11 +459,27 @@ export function App() {
 
           <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3 min-h-40 flex flex-col justify-between">
             <div className="space-y-2">
-              <div className="text-xs text-emerald-400 font-medium">
-                {tgtObj.flag} {tgtObj.name}
+              <div className="flex items-center justify-between gap-2 text-xs text-emerald-400 font-medium">
+                <span>
+                  {tgtObj.flag} {tgtObj.name}
+                </span>
+                {tgtObj.experimental && (
+                  <select
+                    value={script}
+                    onChange={(e) => setScript(e.target.value as 'tfng' | 'latn')}
+                    aria-label="حروف الكتابة"
+                    className="bg-slate-800 text-white rounded-lg px-2 py-1"
+                  >
+                    <option value="tfng">تيفيناغ</option>
+                    <option value="latn">حروف لاتينية</option>
+                  </select>
+                )}
               </div>
+              {tgtObj.experimental && (
+                <p className="text-xs text-amber-400">ترجمة تجريبية، مازال ما راجعوها ناس كيهضرو بيها.</p>
+              )}
 
-              <div className="text-base text-slate-100 whitespace-pre-wrap leading-relaxed">
+              <div dir="auto" className="text-base text-slate-100 whitespace-pre-wrap leading-relaxed">
                 {isLoading
                   ? 'جاري معالجة الترجمة...'
                   : translatedText || 'الترجمة غادي تظهر هنا...'}
@@ -498,30 +508,14 @@ export function App() {
           </div>
 
           {statusMsg && (
-            <div className="text-center text-xs text-amber-400 bg-amber-950/40 border border-amber-800/50 rounded-xl py-2 px-3">
+            <div role="status" className="text-center text-xs text-amber-400 bg-amber-950/40 border border-amber-800/50 rounded-xl py-2 px-3">
               {statusMsg}
             </div>
           )}
         </main>
       </div>
 
-      {cameraOpen && (
-        <div className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4">
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            className="w-full max-w-md rounded-2xl border border-slate-700"
-          />
-          <button
-            type="button"
-            onClick={closeCamera}
-            className="mt-4 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold"
-          >
-            إغلاق الكاميرا
-          </button>
-        </div>
-      )}
+      {cameraOpen && <CameraModal onClose={() => setCameraOpen(false)} onTranslate={translateImage} />}
     </div>
   );
 }
