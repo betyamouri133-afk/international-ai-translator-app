@@ -1,106 +1,88 @@
-export default async function handler(req, res) {
-  // 1. خدمة النطق الصوتي المباشر عبر GET (أسرع وأخف للمتصفح)
-  if (req.method === 'GET' && req.query.tts === '1') {
+import { ApiError, MAX_TTS, buildRequest, createLimiter, parseResult, ttsLanguage } from '../lib/core.js';
+
+export const config = { maxDuration: 30 };
+
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+// The Android app may load its files from the device, which makes these its origins.
+const APP_ORIGINS = ['https://localhost', 'capacitor://localhost'];
+const allow = createLimiter(60, 60_000);
+
+async function speak(req, res) {
+  const text = String(req.query.text || '').trim();
+  const lang = ttsLanguage(req.query.lang || 'en');
+  if (!text) throw new ApiError(400, 'empty_text', 'النص فارغ');
+  if (text.length > MAX_TTS) throw new ApiError(413, 'text_too_long', 'النص طويل بزاف للنطق');
+  if (!lang) throw new ApiError(400, 'tts_unsupported', 'النطق غير متوفر لهذه اللغة');
+
+  const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=${lang}&client=gtx`;
+  const audio = await fetch(url, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      Referer: 'https://translate.google.com/',
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!audio.ok || !audio.headers.get('content-type')?.startsWith('audio/')) {
+    throw new ApiError(502, 'tts_failed', 'تعذر توليد الصوت');
+  }
+  res.setHeader('Content-Type', 'audio/mpeg');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  return res.status(200).send(Buffer.from(await audio.arrayBuffer()));
+}
+
+async function translate(req, res) {
+  const request = buildRequest(req.body);
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new ApiError(500, 'not_configured', 'الخادم غير مهيأ (GEMINI_API_KEY)');
+
+  for (const model of MODELS) {
+    let response, data;
     try {
-      const text = (req.query.text || '').toString().slice(0, 200);
-      const rawLang = (req.query.lang || 'en').toString().toLowerCase();
-      if (!text) return res.status(400).send('No text');
-
-      let ttsLang = rawLang.split('-')[0];
-      if (rawLang.startsWith('zh')) ttsLang = 'zh-CN';
-      if (rawLang.startsWith('pt')) ttsLang = 'pt';
-
-      const encoded = encodeURIComponent(text);
-      const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&q=${encoded}&tl=${ttsLang}&client=gtx`;
-
-      const audioRes = await fetch(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-          'Referer': 'https://translate.google.com/',
-        },
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify(request),
+        signal: AbortSignal.timeout(12_000),
       });
-
-      if (!audioRes.ok) {
-        return res.status(502).send('TTS failed');
-      }
-
-      const arrayBuffer = await audioRes.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
-
-      res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('Cache-Control', 'public, max-age=86400');
-      return res.status(200).send(buffer);
-    } catch (e) {
-      return res.status(500).send(e.message);
+      data = await response.json();
+    } catch (error) {
+      console.error('gemini', model, error.name);
+      continue;
+    }
+    if (response.ok) {
+      const result = parseResult(data, Boolean(req.body.image));
+      if (result) return res.status(200).json(result);
+      console.error('gemini', model, 'empty', data.candidates?.[0]?.finishReason);
+    } else {
+      // Status only: provider messages can carry request details.
+      console.error('gemini', model, response.status, data.error?.status);
+      if (response.status === 400 || response.status === 403) break;
     }
   }
+  throw new ApiError(503, 'provider_unavailable', 'خدمة الترجمة مشغولة، أعد المحاولة');
+}
 
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
+export default async function handler(req, res) {
+  const origin = req.headers.origin;
+  res.setHeader('Vary', 'Origin');
+  if (APP_ORIGINS.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   }
-
-  // 2. خدمة الترجمة الفورية عبر Gemini
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ translation: 'خطأ: تأكد من إضافة GEMINI_API_KEY في Vercel' });
-  }
+  if (req.method === 'OPTIONS') return res.status(204).end();
 
   try {
-    const { text, image, source, target, sourceLang, targetLang } = req.body;
-    const src = source || sourceLang || 'auto';
-    const tgt = target || targetLang || 'العربية';
-    const parts = [];
-
-    if (image) {
-      const base64Data = image.replace(/^data:image\/\w+;base64,/, '');
-      parts.push({
-        inlineData: { mimeType: 'image/jpeg', data: base64Data },
-      });
-      parts.push({
-        text: `Extract any text from this image and translate it accurately into ${tgt}. Return ONLY the translated text.`,
-      });
-    } else {
-      if (!text || !text.trim()) {
-        return res.status(400).json({ translation: 'النص فارغ' });
-      }
-      parts.push({
-        text: `Translate naturally and accurately from ${src} to ${tgt}. If the target is an Arabic dialect (Moroccan Darija, Gulf Arabic, Egyptian, or Levantine), write it naturally in Arabic script only (never Latin/Arabizi). Return ONLY the translation:\n"${text}"`,
-      });
-    }
-
-    const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
-    let lastError = 'تعذر الاتصال';
-
-    for (const model of models) {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: { temperature: 0.15, maxOutputTokens: 180 },
-          }),
-        }
-      );
-
-      const data = await response.json();
-
-      if (response.ok) {
-        const translation = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (translation) {
-          return res.status(200).json({ translation });
-        }
-      } else {
-        lastError = data.error?.message || lastError;
-        if (response.status === 400 || response.status === 403) break;
-      }
-    }
-
-    return res.status(503).json({
-      translation: `الخادم مشغول مؤقتاً، أعد المحاولة (${lastError})`,
-    });
+    const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+    if (!allow(ip)) throw new ApiError(429, 'rate_limited', 'طلبات كثيرة، تسنى شوية');
+    if (req.method === 'GET' && req.query.tts === '1') return await speak(req, res);
+    if (req.method === 'POST') return await translate(req, res);
+    throw new ApiError(405, 'method_not_allowed', 'Method not allowed');
   } catch (error) {
-    return res.status(500).json({ translation: `خطأ في الخادم: ${error.message}` });
+    if (error instanceof ApiError) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    console.error('api', error.name);
+    return res.status(500).json({ error: 'خطأ في الخادم', code: 'server_error' });
   }
 }
