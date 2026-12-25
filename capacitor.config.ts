@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'المترجم الذكي الفوري',
   webDir: 'dist',
   server: {
-    url: 'https://app-ash.vercel.app',
+    url: 'https://international-ai-translator-app-ash.vercel.app',
     cleartext: true,
   },
 };
